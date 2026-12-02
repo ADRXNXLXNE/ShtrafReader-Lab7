@@ -12,6 +12,7 @@ public static class ExcelExporter
     private static readonly XNamespace P = "http://schemas.openxmlformats.org/package/2006/relationships";
     public static void Export(string path, IReadOnlyList<FineEntry> entries)
     {
+        // Проверяем параметры до создания временного файла.
         if (string.IsNullOrWhiteSpace(path))
             throw new ArgumentException("Укажите путь к Excel-файлу.", nameof(path));
         if (!Path.GetExtension(path).Equals(".xlsx", StringComparison.OrdinalIgnoreCase))
@@ -57,6 +58,7 @@ public static class ExcelExporter
                 var data = new XElement(S + "sheetData");
                 data.Add(new XElement(S + "row", new XAttribute("r", 1), new XAttribute("ht", 28), new XAttribute("customHeight", 1),
                     headers.Select((h, i) => TextCell($"{(char)('A' + i)}1", h, 1))));
+                // Считаем итог во время записи строк, без повторного обхода списка.
                 decimal total = 0;
                 for (var i = 0; i < entries.Count; i++)
                 {
@@ -79,6 +81,7 @@ public static class ExcelExporter
                     new XElement(S + "cols", widths.Select((w, i) => new XElement(S + "col", new XAttribute("min", i + 1), new XAttribute("max", i + 1), new XAttribute("width", w), new XAttribute("customWidth", 1)))),
                     data, new XElement(S + "autoFilter", new XAttribute("ref", $"A1:I{entries.Count + 1}"))));
             }
+            // Заменяем итоговый файл только после успешной записи всей книги.
             File.Move(temporary, path, true);
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }

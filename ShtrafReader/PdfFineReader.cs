@@ -35,15 +35,24 @@ public sealed class PdfFineReader : IFineReader
 
     public IReadOnlyList<FineRecord> Read(string filePath)
     {
+        // Проверяем путь и тип файла до открытия PDF.
+        if (string.IsNullOrWhiteSpace(filePath))
+            throw new ArgumentException("Укажите путь к PDF-файлу.", nameof(filePath));
+        if (!Path.GetExtension(filePath).Equals(".pdf", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Поддерживаются только PDF-файлы.", nameof(filePath));
+
         try
         {
             using var file = File.OpenRead(filePath);
+            if (file.Length == 0)
+                throw new InvalidDataException("PDF-файл пуст.");
             using var document = PdfDocument.Open(file);
             var fines = new List<FineRecord>();
 
             foreach (var page in document.GetPages())
             {
                 var text = ContentOrderTextExtractor.GetText(page);
+                // Каждое постановление разбираем отдельно, до следующего заголовка.
                 var resolutions = ResolutionPattern.Matches(text);
                 for (var index = 0; index < resolutions.Count; index++)
                 {
@@ -73,10 +82,11 @@ public sealed class PdfFineReader : IFineReader
                         NormalizePlate(vehicle.Groups["plate"].Value), page.Number, date, amount, violationDate));
                 }
 
+                // Поддерживаем также короткую запись «Номер штрафа / Номер машины».
                 foreach (Match match in FinePattern.Matches(text))
                 {
                     var fineNumber = match.Groups["fineNumber"].Value;
-                    var vehicleNumber = match.Groups["plate"].Value.ToUpperInvariant() +
+                    var vehicleNumber = NormalizePlate(match.Groups["plate"].Value) +
                                         match.Groups["region"].Value;
                     fines.Add(new FineRecord(fineNumber, vehicleNumber, page.Number));
                 }
